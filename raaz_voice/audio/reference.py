@@ -12,6 +12,9 @@ from .analysis import frame_db, normalize_loudness, trim_silence
 # OmniVoice recommends 3-10 s references; longer ones slow it down and can hurt cloning.
 MIN_SECONDS = 3.0
 IDEAL_MAX_SECONDS = 10.0
+# A clip with a transcript is never cut (the words must match the audio), so it may run
+# a little longer; OmniVoice itself warns above 20 s.
+TRANSCRIPT_MAX_SECONDS = 20.0
 
 
 @dataclass
@@ -58,7 +61,7 @@ def analyze_reference(audio: np.ndarray, sr: int) -> ReferenceReport:
         warnings.append(f"کلپ بہت چھوٹا ہے — clip is {duration:.1f} s; use at least {MIN_SECONDS:.0f} s.")
     elif duration > 20:
         score -= 10
-        warnings.append(f"کلپ لمبا ہے — clip is {duration:.0f} s; the best 10 s will be used.")
+        warnings.append(f"کلپ لمبا ہے — clip is {duration:.0f} s; 3–10 s clones best.")
     if clipping > 0.1:
         score -= 25
         warnings.append("آواز پھٹ رہی ہے — the recording is clipping. Record a little quieter.")
@@ -98,17 +101,19 @@ def _best_cut(audio: np.ndarray, sr: int, max_seconds: float) -> np.ndarray:
     return audio[: max(cut, lo)]
 
 
-def clean_reference(audio: np.ndarray, sr: int, max_seconds: float = IDEAL_MAX_SECONDS) -> np.ndarray:
+def clean_reference(audio: np.ndarray, sr: int, max_seconds: float | None = IDEAL_MAX_SECONDS) -> np.ndarray:
     """Remove DC and rumble, trim silence, cut to length and level to -20 LUFS.
 
-    Deliberately no heavy noise reduction: models copy denoiser artifacts.
+    `max_seconds=None` keeps the full length. Deliberately no heavy noise reduction:
+    models copy denoiser artifacts.
     """
     audio = np.asarray(audio, dtype=np.float32)
     audio = audio - float(np.mean(audio)) if len(audio) else audio
     sos = butter(2, 60, btype="highpass", fs=sr, output="sos")
     audio = sosfilt(sos, audio).astype(np.float32)
     audio = trim_silence(audio, sr, threshold_db=-45, margin_ms=60)
-    audio = _best_cut(audio, sr, max_seconds)
+    if max_seconds is not None:
+        audio = _best_cut(audio, sr, max_seconds)
     audio = normalize_loudness(audio, sr, -20.0)
     fade = min(len(audio) // 4, int(0.02 * sr))
     if fade > 0:
@@ -118,4 +123,23 @@ def clean_reference(audio: np.ndarray, sr: int, max_seconds: float = IDEAL_MAX_S
     peak = float(np.max(np.abs(audio))) if len(audio) else 0.0
     if peak > 0.98:
         audio *= 0.98 / peak
+    return audio
+
+
+def prepare_reference(audio: np.ndarray, sr: int, *, clean: bool, has_transcript: bool) -> np.ndarray:
+    """The clip exactly as it will be saved for cloning.
+
+    With a transcript the clip is never cut, because the model lines the words up with
+    the audio and a cut would leave words that are no longer there. Without one it is
+    cut to the best 10 s and the model transcribes it itself.
+    """
+    if clean:
+        audio = clean_reference(audio, sr, max_seconds=None if has_transcript else IDEAL_MAX_SECONDS)
+    seconds = len(audio) / sr if sr else 0.0
+    if has_transcript and seconds > TRANSCRIPT_MAX_SECONDS:
+        raise ValueError(
+            f"کلپ بہت لمبا ہے — the clip is {seconds:.0f} s. A clip with a transcript can't be cut "
+            f"(the words must match the audio). Record 3–10 s, or clear the transcript so the "
+            f"studio cuts the best 10 s and transcribes it itself."
+        )
     return audio

@@ -13,7 +13,7 @@ import gradio as gr
 
 from ..audio.io import load_audio, save_audio
 from ..audio.mastering import PRESETS
-from ..audio.reference import analyze_reference, clean_reference
+from ..audio.reference import analyze_reference, prepare_reference
 from ..backends import SynthesisParams, VoiceRef, available_backends
 from ..engine import Studio, StudioSettings
 from ..normalizer import NormalizeOptions, normalize
@@ -227,15 +227,15 @@ def build_app(studio: Studio, default_engine: str = "demo") -> tuple[gr.Blocks, 
 
     # voices ---------------------------------------------------------------
     @_friendly
-    def on_check_clip(audio_path, clean):
+    def on_check_clip(audio_path, clean, ref_text):
         if not audio_path:
             raise gr.Error("Upload or record a clip first.")
         sr = 24000
         audio = load_audio(audio_path, sr)
         report = analyze_reference(audio, sr)
-        processed = clean_reference(audio, sr) if clean else audio
+        processed = prepare_reference(audio, sr, clean=clean, has_transcript=bool((ref_text or "").strip()))
         out = save_audio(tmp_dir / f"checked_{Path(audio_path).stem}.wav", processed, sr)
-        return report.summary(), str(out)
+        return report.summary() + f"\n\nSaved clip will be {len(processed) / sr:.1f} s.", str(out)
 
     @_friendly
     def on_save_clip(name, description, audio_path, emotion, ref_text, consent, clean):
@@ -246,8 +246,7 @@ def build_app(studio: Studio, default_engine: str = "demo") -> tuple[gr.Blocks, 
         sr = 24000
         audio = load_audio(audio_path, sr)
         report = analyze_reference(audio, sr)
-        if clean:
-            audio = clean_reference(audio, sr)
+        audio = prepare_reference(audio, sr, clean=clean, has_transcript=bool((ref_text or "").strip()))
         voice = store.find_voice(name or "")
         created = voice is None
         if created:
@@ -565,7 +564,7 @@ def build_app(studio: Studio, default_engine: str = "demo") -> tuple[gr.Blocks, 
                         clip_emotion = gr.Dropdown(label="This clip's emotion", choices=EMOTION_CHOICES, value="neutral")
                         clip_text = gr.Textbox(label="What is said in the clip (recommended; leave empty for auto)",
                                                rtl=True, lines=2, elem_classes=["urdu-small"])
-                        clip_clean = gr.Checkbox(True, label="Clean the clip: trim silence, level, cut to the best 10 s")
+                        clip_clean = gr.Checkbox(True, label="Clean the clip: trim silence and level it (cut to the best 10 s only if there's no transcript)")
                         clip_consent = gr.Checkbox(False, label=CONSENT_STATEMENT)
                         with gr.Row():
                             check_btn = gr.Button("🔎 Check clip")
@@ -601,7 +600,7 @@ def build_app(studio: Studio, default_engine: str = "demo") -> tuple[gr.Blocks, 
                         d_audio = gr.Audio(label="Design preview", type="filepath", interactive=False)
                         d_msg = gr.Markdown()
 
-                check_btn.click(on_check_clip, [clip_audio, clip_clean], [clip_report, clip_preview])
+                check_btn.click(on_check_clip, [clip_audio, clip_clean, clip_text], [clip_report, clip_preview])
                 save_clip_btn.click(
                     on_save_clip,
                     [clip_name, clip_desc, clip_audio, clip_emotion, clip_text, clip_consent, clip_clean],

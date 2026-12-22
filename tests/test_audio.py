@@ -1,9 +1,10 @@
 import numpy as np
+import pytest
 
 from raaz_voice.audio.analysis import loudness_lufs
 from raaz_voice.audio.io import load_audio, save_audio
 from raaz_voice.audio.mastering import master
-from raaz_voice.audio.reference import analyze_reference, clean_reference
+from raaz_voice.audio.reference import analyze_reference, clean_reference, prepare_reference
 from raaz_voice.audio.stitch import stitch
 from raaz_voice.audio.subtitles import make_srt, strip_markup
 
@@ -53,6 +54,20 @@ def test_clean_reference_trims_and_limits_length():
     cleaned = clean_reference(audio, SR, max_seconds=10.0)
     assert len(cleaned) / SR <= 10.0
     assert np.max(np.abs(cleaned)) <= 0.98 + 1e-6
+
+
+def test_clip_with_transcript_is_never_cut():
+    # A transcript must match the audio word for word, so cutting would break it.
+    audio = np.concatenate([np.zeros(SR), voice_like(12.0), np.zeros(SR)])
+    kept = prepare_reference(audio, SR, clean=True, has_transcript=True)
+    assert len(kept) / SR > 11.5
+    cut = prepare_reference(audio, SR, clean=True, has_transcript=False)
+    assert len(cut) / SR <= 10.0
+
+
+def test_overlong_clip_with_transcript_is_refused():
+    with pytest.raises(ValueError, match="transcript"):
+        prepare_reference(voice_like(25.0), SR, clean=True, has_transcript=True)
 
 
 def test_wav_and_mp3_roundtrip(tmp_path):
