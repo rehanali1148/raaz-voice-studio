@@ -1,0 +1,25 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[studio,dev]"
+      - name: Test
+        run: pytest -q
+      - name: Studio builds
+        run: python -c "from raaz_voice.engine import Studio; from raaz_voice.storage import Store; from raaz_voice.studio.app import build_app; build_app(Studio(Store('/tmp/raaz')), 'demo')"

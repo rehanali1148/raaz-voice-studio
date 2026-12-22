@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "raaz-voice"
+version = "0.1.0"
+description = "Open-source Urdu voice studio: Urdu text front-end, voice cloning engines and a studio UI."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "scipy",
+    "soundfile>=0.12",
+    "pyloudnorm",
+]
+
+[project.optional-dependencies]
+studio = ["gradio>=5"]
+omnivoice = ["omnivoice"]
+dev = ["pytest"]
+
+[project.scripts]
+raaz-voice = "raaz_voice.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["raaz_voice*"]
+
+[tool.setuptools.package-data]
+raaz_voice = ["studio/*.css"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,50 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600&display=swap');
+
+.gradio-container { max-width: 1400px !important; }
+
+.raaz-header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  padding: 0.6rem 0.2rem 0.2rem; }
+.raaz-header h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
+.raaz-header .urdu-title { font-family: 'Noto Nastaliq Urdu', serif; font-size: 1.25rem; opacity: 0.8; }
+.raaz-header .tag { font-size: 0.8rem; padding: 0.15rem 0.6rem; border-radius: 999px;
+  background: rgba(99, 102, 241, 0.12); }
+
+/* Urdu text: right-to-left Nastaliq with room for its tall letters */
+.urdu textarea, .urdu input {
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', serif !important;
+  font-size: 20px !important;
+  line-height: 2.4 !important;
+  direction: rtl;
+  text-align: right;
+}
+.urdu-small textarea, .urdu-small input {
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif !important;
+  font-size: 17px !important;
+  line-height: 2.2 !important;
+  direction: rtl;
+}
+/* Tables. Gradio 6 draws the visible rows as div.body-cell (a virtual list)
+   and keeps a hidden <table> for measuring, so both get the same font. */
+.urdu-table td, .urdu-table .body-cell {
+  font-family: 'Noto Nastaliq Urdu', serif !important;
+  line-height: 2.1;
+}
+/* Each cell picks its own direction from its first strong letter, so an Urdu
+   sentence with English words and numbers inside reads right-to-left in order,
+   while plain English or number cells stay left-to-right. */
+.urdu-table td, .urdu-table td *,
+.urdu-table .body-cell, .urdu-table .body-cell * {
+  unicode-bidi: plaintext !important;
+  text-align: start !important;
+}
+
+/* Dropdowns whose choices can be Urdu: same first-letter direction rule. */
+.urdu-choice input, .bidi-auto input, li.item {
+  unicode-bidi: plaintext !important;
+  text-align: start !important;
+}
+.urdu-choice input { font-family: 'Noto Nastaliq Urdu', serif !important; line-height: 2 !important; }
+
+.settings-panel { border-left: 1px solid var(--border-color-primary); padding-left: 0.8rem; }
+.generate-btn { min-height: 52px; font-size: 1.05rem !important; }
+.counter { opacity: 0.7; font-size: 0.85rem; }
